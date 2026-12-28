@@ -114,7 +114,7 @@ PACMAN_PKGS=(
     hyprpicker
     waybar
     dunst
-    rofi-wayland
+    rofi
     polkit-gnome
     xdg-desktop-portal-hyprland
     xdg-desktop-portal-gtk
@@ -153,6 +153,10 @@ PACMAN_PKGS=(
     python-pipx
     imagemagick
     jq
+    pacman-contrib
+    libnotify
+    mangohud
+    baobab
 
     # --------------------------------------------------------------------------
     # CLI Tools
@@ -200,10 +204,9 @@ PACMAN_PKGS=(
 AUR_PKGS=(
     brave-bin
     awww
-    cursor-clip-git
+    cursor-clip-bin
     bibata-cursor-theme
     rofi-power-menu
-    baobab
 )
 
 # ------------------------------------------------------------------------------
@@ -311,13 +314,16 @@ if [ -d "$TARGET_DIR" ]; then
 
     find "$TARGET_DIR" \
         -type f \
-        -name "*.sh" \
+        \( -name "*.sh" -o -name "*.py" \) \
         -exec chmod +x {} \; \
         2>/dev/null || true
 
     log_success "Hyprland shell scripts marked executable."
 
 fi
+
+mkdir -p "$HOME/Pictures/Screenshots"
+log_success "Screenshots directory ensured: $HOME/Pictures/Screenshots"
 
 # ------------------------------------------------------------------------------
 # Update System
@@ -471,44 +477,76 @@ fi
 # Install AUR Packages
 # ------------------------------------------------------------------------------
 
-log_section "Installing AUR Packages"
+log_section "Installing Repo-Available & AUR Packages"
 
-if [ -n "$AUR_HELPER" ]; then
+REMAINING_AUR_PKGS=()
 
-    log_info "Using AUR helper: $AUR_HELPER"
+for pkg in "${AUR_PKGS[@]}"; do
 
-    for pkg in "${AUR_PKGS[@]}"; do
+    if [ "$pkg" = "cursor-clip-bin" ] && { pacman -Q cursor-clip-bin &>/dev/null || pacman -Q cursor-clip-git &>/dev/null; }; then
+        log_info "cursor-clip is already installed."
+        ALREADY_INSTALLED_AUR_PKGS+=("$pkg")
+        continue
+    fi
 
-        if pacman -Q "$pkg" &>/dev/null; then
+    if pacman -Q "$pkg" &>/dev/null; then
+        log_info "$pkg is already installed."
+        ALREADY_INSTALLED_AUR_PKGS+=("$pkg")
+        continue
+    fi
 
-            log_info "$pkg is already installed."
-            ALREADY_INSTALLED_AUR_PKGS+=("$pkg")
-
-            continue
-        fi
-
-        log_info "Installing AUR package: $pkg"
-
-        if "$AUR_HELPER" -S --needed --noconfirm "$pkg"; then
-
+    if pacman -Si "$pkg" &>/dev/null; then
+        log_info "Installing $pkg from configured repositories..."
+        if sudo pacman -S --needed --noconfirm "$pkg"; then
             log_success "$pkg installed."
             INSTALLED_AUR_PKGS+=("$pkg")
-
         else
-
-            log_error "Failed to install AUR package: $pkg"
+            log_error "Failed to install $pkg."
             FAILED_AUR_PKGS+=("$pkg")
-
         fi
+    else
+        REMAINING_AUR_PKGS+=("$pkg")
+    fi
 
-    done
+done
 
-else
+if [ ${#REMAINING_AUR_PKGS[@]} -gt 0 ]; then
 
-    log_warn "No AUR helper available."
-    log_warn "Skipping AUR packages."
+    if [ -n "$AUR_HELPER" ]; then
 
-    FAILED_AUR_PKGS=("${AUR_PKGS[@]}")
+        log_info "Using AUR helper: $AUR_HELPER"
+
+        for pkg in "${REMAINING_AUR_PKGS[@]}"; do
+
+            log_info "Installing AUR package: $pkg"
+
+            if "$AUR_HELPER" -S --needed --noconfirm "$pkg"; then
+
+                log_success "$pkg installed."
+                INSTALLED_AUR_PKGS+=("$pkg")
+
+            elif [ "$pkg" = "cursor-clip-bin" ] && "$AUR_HELPER" -S --needed --noconfirm cursor-clip-git; then
+
+                log_success "cursor-clip-git installed (fallback)."
+                INSTALLED_AUR_PKGS+=("cursor-clip-git")
+
+            else
+
+                log_error "Failed to install AUR package: $pkg"
+                FAILED_AUR_PKGS+=("$pkg")
+
+            fi
+
+        done
+
+    else
+
+        log_warn "No AUR helper available."
+        log_warn "Skipping remaining AUR packages."
+
+        FAILED_AUR_PKGS+=("${REMAINING_AUR_PKGS[@]}")
+
+    fi
 
 fi
 
@@ -872,6 +910,35 @@ if command -v fish &>/dev/null; then
         log_info "Fish is already the default shell."
 
     fi
+
+fi
+
+if [ -f "$TARGET_DIR/touchpad-resume.sh" ]; then
+
+    if sudo install -Dm755 "$TARGET_DIR/touchpad-resume.sh" /usr/lib/systemd/system-sleep/touchpad-resume.sh; then
+        log_success "Touchpad suspend/resume hook installed."
+    else
+        log_warn "Could not install touchpad-resume.sh hook."
+    fi
+
+fi
+
+# ------------------------------------------------------------------------------
+# Font Cache / Hyprland Config Verification
+# ------------------------------------------------------------------------------
+
+if command -v Hyprland &>/dev/null && [ -f "$TARGET_DIR/hyprland.lua" ]; then
+
+    log_section "Hyprland Configuration Check"
+    VERIFY_RUNTIME_DIR="$(mktemp -d)"
+
+    if XDG_RUNTIME_DIR="$VERIFY_RUNTIME_DIR" Hyprland --verify-config -c "$TARGET_DIR/hyprland.lua" &>/dev/null; then
+        log_success "Hyprland Lua configuration verified (hyprland.lua)."
+    else
+        log_warn "Hyprland --verify-config reported issues for $TARGET_DIR/hyprland.lua."
+    fi
+
+    rm -rf "$VERIFY_RUNTIME_DIR"
 
 fi
 

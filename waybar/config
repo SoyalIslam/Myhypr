@@ -2,10 +2,10 @@
     "layer": "top",
     "position": "top",
     "spacing": 0,
-    "margin-top": 4,
-    "margin-left": 8,
-    "margin-right": 8,
-    "margin-bottom": 4,
+    "margin-top": 2,
+    "margin-left": 4,
+    "margin-right": 4,
+    "margin-bottom": 2,
 
     "modules-left": [
         "custom/powerstatus",
@@ -26,13 +26,13 @@
     ],
 
     "modules-right": [
-	"tray",
+        "tray",
         "custom/separator",
         "network",
         "custom/separator",
         "bluetooth",
         "custom/separator",
-        "pulseaudio",
+        "custom/updates",
         "custom/separator",
         "clock",
         "custom/separator",
@@ -63,7 +63,7 @@
 
     "hyprland/window": {
         "format": "{title}",
-        "max-length": 25,
+        "max-length": 18,
         "separate-outputs": true,
         "rewrite": {
             "(.*) — Mozilla Firefox": "󰈹  $1",
@@ -110,36 +110,25 @@
         "tooltip-format": "󰤨  {essid}\n󰩟  {ipaddr}/{cidr}\n󰕒  {bandwidthUpBytes}\n󰇚  {bandwidthDownBytes}",
         "tooltip-format-ethernet": "󰈀  {ifname}\n󰩟  {ipaddr}/{cidr}",
         "tooltip-format-disconnected": "Disconnected",
-        "max-length": 20,
-        "on-click": "sh -c 'command -v ghostty >/dev/null && ghostty -e nmtui || command -v kitty >/dev/null && kitty -e nmtui || alacritty -e nmtui'"
+        "max-length": 14,
+        "on-click": "sh -c 'if command -v ghostty >/dev/null 2>&1; then exec ghostty -e nmtui; elif command -v kitty >/dev/null 2>&1; then exec kitty -e nmtui; else exec alacritty -e nmtui; fi'"
     },
 
-    "pulseaudio": {
-        "format": "{icon}  {volume}%",
-        "format-bluetooth": "󰂯  {volume}%",
-        "format-bluetooth-muted": "󰂲  Muted",
-        "format-muted": "󰝟  Muted",
-        "format-source": "󰍬  {volume}%",
-        "format-source-muted": "󰍭",
-        "format-icons": {
-            "headphone": "󰋋",
-            "hands-free": "󰋎",
-            "headset": "󰋎",
-            "phone": "󰏲",
-            "portable": "󰏲",
-            "car": "󰄋",
-            "default": ["󰕿", "󰖀", "󰕾"]
-        },
-        "on-click": "pavucontrol",
-        "on-scroll-up": "pactl set-sink-volume @DEFAULT_SINK@ +1%",
-        "on-scroll-down": "pactl set-sink-volume @DEFAULT_SINK@ -1%"
+    "custom/updates": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "~/.config/hypr/waybar/updates.sh status",
+        "on-click": "~/.config/hypr/waybar/updates.sh menu",
+        "on-click-right": "~/.config/hypr/waybar/updates.sh refresh",
+        "interval": 1800,
+        "signal": 8
     },
 
     "cpu": {
         "format": "󰻠  {usage}%",
         "tooltip": false,
         "interval": 2,
-        "on-click": "sh -c 'TERM_CMD=\"ghostty\"; command -v ghostty >/dev/null || TERM_CMD=\"kitty\"; command -v kitty >/dev/null || TERM_CMD=\"alacritty\"; command -v btm >/dev/null && $TERM_CMD -e btm || $TERM_CMD -e htop'"
+        "on-click": "sh -c 'if command -v ghostty >/dev/null 2>&1; then exec ghostty -e btm; elif command -v kitty >/dev/null 2>&1; then exec kitty -e btm; else exec alacritty -e btm; fi'"
     },
 
     "temperature": {
@@ -153,7 +142,7 @@
         "format": "󰍛  {percentage}%",
         "tooltip-format": "RAM: {used:0.1f}G / {total:0.1f}G\nSWAP: {swapUsed:0.1f}G / {swapTotal:0.1f}G",
         "interval": 3,
-        "on-click": "sh -c 'TERM_CMD=\"ghostty\"; command -v ghostty >/dev/null || TERM_CMD=\"kitty\"; command -v kitty >/dev/null || TERM_CMD=\"alacritty\"; command -v btm >/dev/null && $TERM_CMD -e btm || $TERM_CMD -e htop'"
+        "on-click": "sh -c 'if command -v ghostty >/dev/null 2>&1; then exec ghostty -e btm --default_widget_type mem --expanded; elif command -v kitty >/dev/null 2>&1; then exec kitty -e btm --default_widget_type mem --expanded; else exec alacritty -e btm --default_widget_type mem --expanded; fi'"
     },
 
     "tray": {
@@ -182,12 +171,6 @@
         "tooltip": false
     },
 
-    "custom/power": {
-        "format": "⏻",
-        "tooltip": false,
-        "on-click": "bash -c 'echo -e \"  Shutdown\\n  Reboot\\n  Logout\\n  Suspend\" | rofi -dmenu -p \"⏻ Power\" -theme-str \"window {width: 200px;}\" | awk \"{print \\$2}\" | xargs -I{} bash -c \"if [ {} = Shutdown ]; then systemctl poweroff; elif [ {} = Reboot ]; then systemctl reboot; elif [ {} = Logout ]; then hyprctl dispatch exit; elif [ {} = Suspend ]; then systemctl suspend; fi\"'"
-    },
-
     "custom/media": {
         "format": "󰝚  {}",
         "max-length": 15,
@@ -201,13 +184,16 @@
     "bluetooth": {
         "format": " {status}",
         "format-connected": " {device_alias}",
+        "max-length": 14,
         "tooltip-format": "{controller_alias}\n{num_connections} connected",
         "on-click": "blueman-manager",
         "on-click-right": "bluetoothctl power toggle"
     },
 
     "custom/powerstatus": {
-        "format": "  {}",
+        "format": "{}",
+        "return-type": "json",
+        "tooltip": true,
         "exec": "~/.config/hypr/waybar/power-status.sh",
         "interval": 5
     },
@@ -220,6 +206,7 @@
     "custom/clipboard": {
         "format": "󰅌 ",
         "tooltip": true,
-        "on-click": "cursor-clip"
+        "tooltip-format": "Clipboard History",
+        "on-click": "~/.config/hypr/scripts/clipboard.sh"
     }
 }

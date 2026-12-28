@@ -44,13 +44,18 @@ handle_backlight() {
 
     if [ "$action" = "+" ] || [ "$action" = "up" ]; then
         brightnessctl set "${step}%+" >/dev/null 2>&1
+        val=$(brightnessctl -c backlight -m 2>/dev/null | cut -d',' -f4 | tr -d '%')
     elif [ "$action" = "-" ] || [ "$action" = "down" ]; then
         brightnessctl set "${step}%-" >/dev/null 2>&1
+        val=$(brightnessctl -c backlight -m 2>/dev/null | cut -d',' -f4 | tr -d '%')
     elif [[ "$action" =~ ^[0-9]+$ ]]; then
-        brightnessctl set "${action}%" >/dev/null 2>&1
+        val="$action"
+        if [ "$val" -gt 100 ]; then val=100; fi
+        if [ "$val" -lt 0 ]; then val=0; fi
+        brightnessctl set "${val}%" -q >/dev/null 2>&1
+    else
+        val=$(brightnessctl -c backlight -m 2>/dev/null | cut -d',' -f4 | tr -d '%')
     fi
-
-    val=$(brightnessctl -c backlight -m 2>/dev/null | cut -d',' -f4 | tr -d '%')
     val="${val:-50}"
     echo "$val" > "$STATE_FILE"
     echo "$val" > "$CACHE_STATE"
